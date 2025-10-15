@@ -1,0 +1,805 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Vega Bond Games Inc.</title>
+<style>
+  html,body{height:100%;margin:0;font-family:Arial,sans-serif;background:#1b1b28;color:#fff;overflow:hidden;}
+  .center{display:flex;align-items:center;justify-content:center;height:100%;flex-direction:column;}
+  canvas{background:linear-gradient(#2c2c3e,#1b1b28);border:4px solid #8888ff;border-radius:12px;box-shadow:0 12px 40px rgba(60,60,130,0.25);}
+  #info{margin-bottom:10px;font-size:16px;}
+
+  /* LOGIN PAGE STYLING */
+  #loginPage {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: radial-gradient(circle at center, #22223b, #0e0e16);
+    display: flex; align-items: center; justify-content: center; flex-direction: column;
+    z-index: 10;
+  }
+
+  #loginBox {
+    background: rgba(30,30,50,0.9);
+    padding: 40px;
+    border-radius: 12px;
+    box-shadow: 0 0 25px rgba(0,0,0,0.6);
+    text-align: center;
+    width: 320px;
+  }
+
+  #loginBox h2 { color: #00b8ff; margin-bottom: 20px; }
+
+  #loginBox input {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border: none;
+    border-radius: 6px;
+    background: #1e1e2f;
+    color: #fff;
+  }
+
+  #loginBox button {
+    width: 100%;
+    padding: 12px;
+    background: linear-gradient(90deg,#0077ff,#00d0ff);
+    border: none;
+    border-radius: 8px;
+    color: white;
+    cursor: pointer;
+    font-size: 16px;
+    margin-top: 12px;
+  }
+
+  #loginBox button:hover { background: linear-gradient(90deg,#0094ff,#00f3ff); }
+
+  #loginMsg { color: #ff6666; margin-top: 10px; font-size: 14px; }
+
+  /* MAIN MENU STYLING */
+  #mainMenu {
+    position: absolute;
+    top:0; left:0; width:100%; height:100%;
+    background: radial-gradient(circle at center, #1b1b28, #11111d);
+    color:#fff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    z-index:5;
+    display:none;
+  }
+
+  #mainMenu #logoutBtn {
+    position:absolute; top:20px; left:20px;
+    padding:10px 16px; font-size:16px; border:none; border-radius:6px;
+    background:#ff5555; color:#fff; cursor:pointer;
+  }
+
+  #mainMenu #usernameDisplay {
+    font-size:36px;
+    margin-bottom:40px;
+  }
+
+  .gameTile {
+    width:200px; height:200px; margin:10px; border:2px solid #8888ff; border-radius:8px; overflow:hidden; cursor:pointer;
+    position:relative; background:#1e1e2f;
+  }
+  .tileName {
+    text-align:center; margin-top:4px; font-size:16px; color:#fff;
+  }
+  .tileDescription {
+    text-align:center; margin-bottom:2px; font-size:12px; color:#aaa;
+  }
+
+  /* MULTIPLAYER HOME SCREEN PAGE */
+  #multiplayerHomePage {
+    position: absolute;
+    top:0; left:0; width:100%; height:100%;
+    background: radial-gradient(circle at center, #22223b, #0e0e16);
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    z-index: 15;
+  }
+  #multiplayerHomeBox {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #mpNickname {
+    width: 250px;
+    padding: 12px;
+    border-radius: 8px;
+    border: none;
+    margin-bottom: 20px;
+    background: #1e1e2f;
+    color: #fff;
+    font-size: 16px;
+    text-align: center;
+  }
+  #mpStartBtn {
+    width: 120px;
+    padding: 12px;
+    border-radius: 8px;
+    border: none;
+    background: #00cc44;
+    color: #fff;
+    font-size: 16px;
+    cursor: pointer;
+    margin-bottom: 20px;
+  }
+  #mpStartBtn:hover { background: #00ee55; }
+
+  #mpQuitBtn {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    padding: 10px 16px;
+    background: #fff;
+    color: #000;
+    font-size: 16px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+  }
+  #mpQuitBtn:hover { background: #ddd; }
+</style>
+
+<script>
+function startSideScrollerPreview() {
+  const tile = document.querySelector('#sideScrollerTile canvas');
+  const tCtx = tile.getContext('2d');
+
+  let spPlayer = {x: 20, y: 160, width: 20, height: 35, dy: 0, onGround: false};
+  let spObstacles = [];
+  let spSpawn = 0;
+  const spGravity = 0.3;
+  const spJump = 1;
+
+  function spUpdate() {
+    spPlayer.dy += spGravity;
+    spPlayer.y += spPlayer.dy;
+
+    if(spPlayer.y + spPlayer.height > tile.height - 10) {
+      spPlayer.y = tile.height - 10 - spPlayer.height;
+      spPlayer.dy = 0;
+      spPlayer.onGround = true;
+    }
+
+    for(let obs of spObstacles) {
+      if(obs.x > spPlayer.x + spPlayer.width &&
+         obs.x < spPlayer.x + spPlayer.width + 50 &&
+         spPlayer.onGround) {
+        spPlayer.dy = -8;
+        spPlayer.onGround = false;
+        break;
+      }
+    }
+
+    spSpawn++;
+    if(spSpawn > 80 + Math.random()*40) {
+      spSpawn = 0;
+      let h = 10 + Math.random()*30;
+      spObstacles.push({x: tile.width, y: tile.height - 10 - h, width: 15, height: h, speed: 2});
+    }
+
+    for(let i = spObstacles.length - 1; i >= 0; i--) {
+      let obs = spObstacles[i];
+      obs.x -= obs.speed;
+      if(obs.x + obs.width < 0) spObstacles.splice(i, 1);
+    }
+  }
+
+  function spDraw() {
+    tCtx.clearRect(0,0,tile.width,tile.height);
+    tCtx.fillStyle = '#4da6ff';
+    tCtx.fillRect(0,tile.height-10,tile.width,10);
+    tCtx.fillStyle = '#ff4d4d';
+    tCtx.fillRect(spPlayer.x, spPlayer.y, spPlayer.width, spPlayer.height);
+    for(let obs of spObstacles){
+      tCtx.fillStyle = '#ffaa33';
+      tCtx.fillRect(obs.x, obs.y, obs.width, obs.height);
+    }
+  }
+
+  function spLoop() {
+    spUpdate();
+    spDraw();
+    requestAnimationFrame(spLoop);
+  }
+
+  spLoop();
+}
+</script>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="loginPage">
+  <div id="loginBox">
+    <h2>Welcome to Vega Bond Games Inc.</h2>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button id="loginBtn">Login / Register</button>
+    <div id="loginMsg"></div>
+  </div>
+</div>
+
+<style>
+  /* LOGIN PAGE STYLING */
+  #loginPage {
+    position: absolute;
+    top: 0; left: 0; width: 100%; height: 100%;
+    background: linear-gradient(135deg, #0f0c29, #302b63, #24243e);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 10;
+  }
+
+  #loginBox {
+    background: rgba(30,30,50,0.95);
+    padding: 50px 40px;
+    border-radius: 20px;
+    box-shadow: 0 15px 40px rgba(0,0,0,0.7);
+    text-align: center;
+    width: 350px;
+    animation: fadeIn 0.8s ease forwards;
+  }
+
+  #loginBox h2 {
+    color: #00e0ff;
+    font-size: 32px;
+    font-weight: 900;
+    margin-bottom: 25px;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+  }
+
+  #loginBox input {
+    width: 100%;
+    padding: 14px 12px;
+    margin: 10px 0;
+    border: none;
+    border-radius: 10px;
+    background: #1e1e2f;
+    color: #fff;
+    font-size: 16px;
+    box-shadow: inset 0 3px 6px rgba(0,0,0,0.5);
+    transition: all 0.3s ease;
+  }
+
+  #loginBox input:focus {
+    outline: none;
+    box-shadow: 0 0 10px #00e0ff;
+    background: #27274a;
+  }
+
+  #loginBox button {
+    width: 100%;
+    padding: 14px;
+    margin-top: 15px;
+    border: none;
+    border-radius: 12px;
+    background: linear-gradient(90deg,#00c6ff,#0072ff);
+    color: #fff;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    box-shadow: 0 8px 15px rgba(0,0,0,0.4);
+  }
+
+  #loginBox button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 20px rgba(0,0,0,0.6);
+    background: linear-gradient(90deg,#00f0ff,#005eff);
+  }
+
+  #loginMsg {
+    color: #ff6666;
+    margin-top: 12px;
+    font-size: 14px;
+    min-height: 18px;
+  }
+
+  @keyframes fadeIn {
+    0% { opacity: 0; transform: translateY(-20px); }
+    100% { opacity: 1; transform: translateY(0); }
+  }
+</style>
+
+
+<!-- MAIN MENU -->
+<div id="mainMenu">
+  <button id="logoutBtn">Logout</button>
+  <h1 id="usernameDisplay"></h1>
+
+  <!-- Profile Circle -->
+  <div id="profileCircle"></div>
+
+  <div style="display:flex; flex-wrap:wrap; justify-content:center; gap:30px;">
+    <!-- Cupcake Game Tile -->
+    <div class="gameTile" id="sideScrollerTile">
+      <canvas width="200" height="350"></canvas>
+      <div class="tileName">CupCake Game</div>
+    </div>
+
+    <!-- Multiplayer Tile -->
+    <div class="gameTile" id="multiTile">
+      <canvas width="200" height="350"></canvas>
+      <div class="tileName">Multiplayer</div>
+      <div class="tileDescription">Under Construction</div>
+    </div>
+
+    <!-- Settings Tile (static) -->
+    <div class="gameTile" id="settingsTile">
+      <canvas width="200" height="350"></canvas>
+      <div class="tileName">Settings</div>
+      <div class="tileDescription">Under Construction</div>
+    </div>
+  </div>
+</div>
+
+<!-- PROFILE MODAL -->
+<div id="profileModal" style="display:none;">
+  <div id="profileModalContent">
+    <h2>Edit Profile Picture</h2>
+    <div id="profilePreviewContainer">
+      <div id="profilePreviewLetter"></div>
+      <img id="profilePreviewImage" src="" alt="" />
+    </div>
+    <input type="file" id="profileUpload" accept="image/*">
+    <div style="margin-top:20px;">
+      <button id="profileSaveBtn">Save</button>
+      <button id="profileCancelBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- SETTINGS / PROFILE MODAL -->
+<div id="settingsModal" style="display:none;">
+  <div id="settingsContent">
+    <h2>Account Settings</h2>
+
+    <!-- Profile Section -->
+    <div class="settingSection">
+      <label>Profile Picture:</label>
+      <div class="profilePreview">
+        <img id="profilePreviewImage" src="" alt="Profile Preview" />
+      </div>
+      <input type="file" id="profileUpload" accept="image/*" />
+    </div>
+
+    <!-- Other Settings -->
+    <div class="settingSection">
+      <label>
+        <input type="checkbox" id="musicToggle" /> Enable Music
+      </label>
+      <label>
+        <input type="checkbox" id="darkModeToggle" /> Dark Mode
+      </label>
+    </div>
+
+    <!-- Buttons -->
+    <div class="settingButtons">
+      <button id="saveSettingsBtn">Save</button>
+      <button id="cancelSettingsBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+
+  <!-- Footer / Credits -->
+  <div style="position:absolute; bottom:20px; font-size:14px; opacity:0.6;">
+    © 2025 Vega Bond Games Inc. All rights reserved.
+  </div>
+</div>
+
+<style>
+  /* MAIN MENU STYLING */
+  #mainMenu {
+    position: absolute;
+    top:0; left:0; width:100%; height:100%;
+    background: linear-gradient(135deg,#0f0c29,#302b63,#24243e);
+    color:#fff;
+    display:flex; 
+    flex-direction:column; 
+    align-items:center; 
+    justify-content:center;
+    z-index:5;
+  }
+
+  #mainMenu #logoutBtn {
+    position:absolute; top:20px; left:20px;
+    padding:10px 16px; font-size:16px; border:none; border-radius:8px;
+    background: #ff5555; color:#fff; cursor:pointer;
+    box-shadow: 0 6px 12px rgba(0,0,0,0.5);
+    transition: all 0.3s ease;
+  }
+  #mainMenu #logoutBtn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 18px rgba(0,0,0,0.6);
+  }
+
+
+  #usernameDisplay {
+    font-size: 36px;
+    margin-bottom:40px;
+    font-weight:900;
+    text-shadow: 2px 2px 8px rgba(0,0,0,0.6);
+    background: linear-gradient(90deg,#00c6ff,#0072ff);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .gameTile {
+    width: 200px; 
+    height: 230px; /* increased height to give more room for canvas */
+    margin:10px; 
+    border-radius:15px; 
+    overflow:hidden;
+    position:relative; 
+    cursor:pointer;
+    background: linear-gradient(145deg,#1e1e2f,#2a2a48);
+    border: 2px solid #00c6ff;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.6), inset 0 0 10px rgba(255,255,255,0.05);
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border 0.3s ease;
+  }
+
+  .tileName {
+      position:absolute;
+      top:10px; /* title at top */
+      width:100%;
+      text-align:center;
+      font-size:16px;
+      color:#fff;
+      font-weight:bold;
+      text-shadow: 1px 1px 5px rgba(0,0,0,0.7);
+  }
+
+  .gameTile canvas {
+      display:block;
+      margin-top:30px; /* keeps space below title */
+      height: 180px;  /* ensure canvas fits fully */
+      width: 100%;
+      border-radius: 8px;
+      box-shadow: inset 0 0 15px rgba(0,0,0,0.2);
+  }
+  /* PROFILE CIRCLE ON MAIN MENU */
+  #profileCircle {
+    position:absolute;
+    top:20px;
+    right:20px;
+    width:60px;
+    height:60px;
+    border-radius:50%;
+    background: linear-gradient(90deg,#ff6ec7,#00ffff); /* Vega Bond gradient */
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    font-size:28px;
+    font-weight:bold;
+    color:white;
+    cursor:pointer;
+    overflow:hidden;
+    border:2px solid #fff;
+  }
+
+  #profileCircle img {
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    border-radius:50%;
+  }
+
+  /* PROFILE MODAL STYLING */
+  #profileModal {
+    position:fixed;
+    top:0; left:0; width:100%; height:100%;
+    background: rgba(0,0,0,0.6);
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    z-index:100;
+  }
+
+  #profileModalContent {
+    background:#1b1b28;
+    padding:30px;
+    border-radius:12px;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    width:300px;
+    text-align:center;
+    box-shadow:0 8px 25px rgba(0,0,0,0.5);
+  }
+
+  #profilePreviewContainer {
+    width:100px;
+    height:100px;
+    border-radius:50%;
+    overflow:hidden;
+    margin:15px 0;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    background: linear-gradient(90deg,#ff6ec7,#00ffff);
+    font-size:48px;
+    font-weight:bold;
+    color:white;
+  }
+
+  #profilePreviewContainer img {
+    width:100%;
+    height:100%;
+    object-fit:cover;
+    border-radius:50%;
+  }
+
+  #profileUpload {
+    margin-top:10px;
+    width:100%;
+  }
+
+  #profileSaveBtn {
+    background:#00cc44;
+    color:white;
+    border:none;
+    padding:10px 20px;
+    border-radius:8px;
+    cursor:pointer;
+    margin-right:10px;
+  }
+
+  #profileCancelBtn {
+    background:#ff5555;
+    color:white;
+    border:none;
+    padding:10px 20px;
+    border-radius:8px;
+    cursor:pointer;
+  }
+
+  #settingsModal {
+  display: none;
+  position: fixed;
+  top: 0; left: 0; width: 100%; height: 100%;
+  background: rgba(0, 0, 0, 0.7);
+  justify-content: center;
+  align-items: center;
+  z-index: 100;
+  }
+
+  #settingsContent {
+    background: linear-gradient(135deg, #1e0033, #5a00b1);
+    border-radius: 20px;
+    padding: 30px;
+    width: 400px;
+    text-align: center;
+    color: white;
+    box-shadow: 0 0 20px rgba(0,0,0,0.5);
+    font-family: "Poppins", sans-serif;
+  }
+
+  .settingSection {
+    margin: 20px 0;
+    text-align: left;
+  }
+
+  .settingButtons {
+    display: flex;
+    justify-content: space-around;
+    margin-top: 20px;
+  }
+
+  .settingButtons button {
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    color: white;
+    font-weight: bold;
+    cursor: pointer;
+  }
+
+  #saveSettingsBtn {
+    background-color: #1cc41c;
+  }
+
+  #cancelSettingsBtn {
+    background-color: #c11b1b;
+  }
+
+  .profilePreview {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+
+  #profilePreviewImage {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 2px solid white;
+  }
+
+  #settingsSaveBtn { background:#00cc44; color:#fff; }
+  #settingsCancelBtn { background:#ff5555; color:#fff; }
+
+  .leaderboard {
+  display: none;
+  position: absolute;
+  top: 50%;
+  right: 40px;
+  transform: translateY(-50%);
+  width: 220px;
+  background: linear-gradient(135deg, #0a0a1a, #1a1a2e);
+  border: 2px solid #2b2b3f;
+  border-radius: 20px;
+  padding: 15px;
+  color: white;
+  font-family: 'Poppins', sans-serif;
+  box-shadow: 0 0 15px rgba(0, 255, 255, 0.4);
+  }
+
+  .leaderboard h3 {
+    text-align: center;
+    margin-bottom: 10px;
+    background: linear-gradient(90deg, #00b4d8, #00ffcc);
+    background-clip: text;
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .leaderboard ol {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+  }
+
+  .leaderboard li {
+    display: flex;
+    justify-content: space-between;
+    padding: 6px 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .leaderboard li span.rank {
+    color: #00ffcc;
+    font-weight: bold;
+  }
+
+  #playerRank {
+    text-align: center;
+    margin-top: 10px;
+    font-size: 0.9em;
+    color: #aaa;
+  }
+
+
+</style>
+
+<!-- MULTIPLAYER HOME PAGE -->
+<div id="multiplayerHomePage">
+  <button id="mpQuitBtn">Quit: Press M</button>
+  <div id="multiplayerHomeBox">
+    <input type="text" id="mpNickname" placeholder="Enter nickname (optional)">
+    <button id="mpStartBtn">Play</button>
+  </div>
+</div>
+
+<!-- GAME CONTAINER -->
+<div class="center" id="gameContainer" style="display:none; flex-direction: row; justify-content: center; align-items: flex-start; gap: 90px;">
+  <div id="info">CupCake Game</div>
+  <canvas id="gameCanvas" width="800" height="450"></canvas>
+
+  <!-- Leaderboard section -->
+  <div id="leaderboardContainer">
+    <h2> Cupcake Leaderboard</h2>
+    <ul id="leaderboardList"></ul>
+    <p id="playerRank"></p>
+  </div>
+</div>
+
+<!-- JS Scripts -->
+<script src="/main.js"></script>
+<script src="/sideScroller.js"></script>
+<script src="/multiplayer.js"></script>
+<script src="/socket.io/socket.io.js"></script>
+
+<script>
+/* ===== MULTIPLAYER LOGIC ===== */
+const mainMenu = document.getElementById('mainMenu');
+
+document.getElementById('multiTile').addEventListener('click', () => {
+  mainMenu.style.display = 'none';
+  mpNicknameInput.value = '';
+  multiplayerHomePage.style.display = 'flex';
+  mpNicknameInput.focus();
+});
+
+mpStartBtn.addEventListener('click', () => {
+  const nickname = mpNicknameInput.value.trim() || 'Player';
+  multiplayerHomePage.style.display = 'none';
+  console.log('Starting multiplayer as', nickname);
+});
+
+function quitMultiplayer() {
+  multiplayerHomePage.style.display = 'none';
+  mainMenu.style.display = 'flex';
+}
+mpQuitBtn.addEventListener('click', quitMultiplayer);
+document.addEventListener('keydown', (e) => {
+  if (multiplayerHomePage.style.display === 'flex' && e.key.toLowerCase() === 'm')
+    quitMultiplayer();
+});
+mpNicknameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') mpStartBtn.click();
+});
+
+/* ===== SETTINGS MODAL LOGIC ===== */
+const settingsModal = document.getElementById('settingsModal');
+const settingsTile = document.getElementById('settingsTile');
+const profileCircle = document.getElementById('profileCircle');
+const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+const cancelSettingsBtn = document.getElementById('cancelSettingsBtn');
+const profileUpload = document.getElementById('profileUpload');
+const profilePreviewImage = document.getElementById('profilePreviewImage');
+
+let currentUser = JSON.parse(localStorage.getItem('currentUser')) || {};
+let savedProfileImage = localStorage.getItem('profileImage');
+if (savedProfileImage) {
+  const img = document.createElement('img');
+  img.src = savedProfileImage;
+  profileCircle.innerHTML = '';
+  profileCircle.appendChild(img);
+}
+
+/* Open settings modal when clicking profile or tile */
+function openSettingsModal() {
+  settingsModal.style.display = 'flex';
+}
+
+/* Close modal */
+function closeSettingsModal() {
+  settingsModal.style.display = 'none';
+}
+
+/* Open modal from both profile and settings tile */
+settingsTile.addEventListener('click', openSettingsModal);
+profileCircle.addEventListener('click', openSettingsModal);
+
+/* Cancel button closes modal */
+cancelSettingsBtn.addEventListener('click', closeSettingsModal);
+
+/* Profile upload preview */
+profileUpload.addEventListener('change', function() {
+  const file = this.files[0];
+  if (file) {
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      profilePreviewImage.src = e.target.result;
+      profilePreviewImage.style.display = 'block';
+    };
+    reader.readAsDataURL(file);
+  }
+});
+
+/* Save settings (profile + toggles) */
+saveSettingsBtn.addEventListener('click', function() {
+  if (profilePreviewImage.src && profilePreviewImage.src.startsWith('data:image')) {
+    localStorage.setItem('profileImage', profilePreviewImage.src);
+    const img = document.createElement('img');
+    img.src = profilePreviewImage.src;
+    profileCircle.innerHTML = '';
+    profileCircle.appendChild(img);
+  }
+  // Add more settings persistence if needed later
+  closeSettingsModal();
+});
+</script>
+
+</body>
+</html>
