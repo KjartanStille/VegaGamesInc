@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Card Slot Game - Vega Bond Games</title>
+<style>
+  body { background: #0f172a; color: #f8fafc; font-family: Arial, sans-serif; display: flex; align-items: center; justify-content: center; height: 100vh; margin: 0; }
+  .game { background: #1e293b; padding: 20px; border-radius: 10px; width: 460px; text-align: center; box-shadow: 0 0 15px rgba(0,0,0,0.5); }
+  .reels { display: flex; justify-content: center; gap: 10px; margin: 20px 0; }
+  .reel { background: #0f172a; padding: 25px; border-radius: 8px; font-size: 36px; width: 70px; height: 80px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 0 10px rgba(255,255,255,0.05); }
+  button { background: #22c55e; color: black; border: none; padding: 10px 15px; border-radius: 6px; cursor: pointer; font-weight: bold; margin: 3px; }
+  button:hover { background: #16a34a; }
+  input { width: 70px; padding: 5px; text-align: center; border-radius: 5px; border: none; }
+  #message { margin-top: 15px; color: #94a3b8; }
+  #adModal { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.7); align-items:center; justify-content:center; z-index:9999; }
+  #adContent { background:#0b1220; padding:16px; border-radius:8px; max-width:720px; width:94%; text-align:center; color:#fff; }
+  #adProgressContainer { background:#111; width:100%; height:14px; border-radius:6px; overflow:hidden; margin:8px 0; }
+  #adProgress { width:0%; height:100%; background:#22c55e; }
+</style>
+</head>
+<body>
+<div class="game">
+  <h2>Card Slot Game - Vega Bond Games</h2>
+  <p>Balance: <span id="balance">0</span> coins</p>
+  <div>
+    <button onclick="setBet(1)">Bet 1</button>
+    <button onclick="setBet(5)">Bet 5</button>
+    <button onclick="setBet(10)">Bet 10</button>
+    <input id="customBet" type="number" min="1" placeholder="Custom" oninput="setCustomBet(this.value)">
+  </div>
+  <p>Current bet: <span id="currentBet">1</span></p>
+  <div class="reels">
+    <div class="reel" id="r1">A♠</div>
+    <div class="reel" id="r2">K♥</div>
+    <div class="reel" id="r3">10♦</div>
+  </div>
+  <button onclick="spin()">SPIN</button>
+  <button onclick="showAd()">Watch Ad for Coins</button>
+  <p id="message"></p>
+</div>
+
+<button id="quitButton" style="
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: #ef4444;
+  color: white;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+">Quit (M)</button>
+
+<div id="adModal">
+  <div id="adContent">
+    <h3>Sponsored Video</h3>
+    <div id="adProgressContainer"><div id="adProgress"></div></div>
+    <p>Watch until the bar fills to earn 50 coins</p>
+  </div>
+</div>
+
+
+<!-- Fake Ad Modal -->
+<div id="adModal">
+  <div id="adContent">
+    <h3>Sponsored Video</h3>
+    <div id="adProgressContainer"><div id="adProgress"></div></div>
+    <p>Watch until the bar fills to earn 50 coins</p>
+  </div>
+</div>
+
+<script>
+  const suits = ['♠','♥','♦','♣'];
+  const ranks = ['A','2','3','4','5','6','7','8','9','10','J','Q','K'];
+  let username = localStorage.getItem('username');
+  let balance = parseInt(localStorage.getItem('balance')) || 500;
+  let bet = 1;
+
+  const reels = [document.getElementById('r1'), document.getElementById('r2'), document.getElementById('r3')];
+
+  function updateDisplay(){
+    document.getElementById('balance').textContent = balance;
+    document.getElementById('currentBet').textContent = bet;
+  }
+
+  function setBet(amount){ bet = amount; updateDisplay(); }
+  function setCustomBet(value){ const num = parseInt(value); if(!isNaN(num)&&num>0){bet=num;updateDisplay();} }
+
+  // Spin logic
+  function randomCard(){
+    const winRoll = Math.random();
+    if(winRoll<0.15){ 
+      const suit = suits[Math.floor(Math.random()*suits.length)]; 
+      const rank = ranks[Math.floor(Math.random()*ranks.length)]; 
+      return Array(3).fill(rank+suit); 
+    }
+    else if(winRoll<0.25){ 
+      const startIdx = Math.floor(Math.random()*(ranks.length-2)); 
+      return [startIdx,startIdx+1,startIdx+2].map(i=>ranks[i]+suits[Math.floor(Math.random()*suits.length)]); 
+    }
+    else if(winRoll<0.30){ 
+      const rank = ranks[Math.floor(Math.random()*ranks.length)]; 
+      return [0,1,2].map(()=>rank+suits[Math.floor(Math.random()*suits.length)]); 
+    }
+    return Array.from({length:3},()=>ranks[Math.floor(Math.random()*ranks.length)]+suits[Math.floor(Math.random()*suits.length)]);
+  }
+
+  function getSuit(card){ return card.slice(-1); }
+  function getRankValue(card){ return ranks.indexOf(card.replace(/[^A-Z0-9]/g,'')); }
+
+  async function updateBackendBalance(){
+    if(!username) return;
+    await fetch('/updateBalance',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({username,balance})
+    });
+  }
+
+  function calculatePayout(cards){
+    const suitsOnly = cards.map(getSuit);
+    const ranksOnly = cards.map(getRankValue).sort((a,b)=>a-b);
+
+    if(cards[0][0]===cards[1][0] && cards[1][0]===cards[2][0]) return bet*3; // triple rank
+    if(ranksOnly[1]===ranksOnly[0]+1 && ranksOnly[2]===ranksOnly[1]+1) return bet*2; // consecutive
+    if(suitsOnly[0]===suitsOnly[1] && suitsOnly[1]===suitsOnly[2]) return Math.round(bet*1.5+bet); // same suit
+    return 0;
+  }
+
+  function showMessage(msg){ document.getElementById('message').textContent = msg; }
+
+  async function spin(){
+    if(balance<bet){ showMessage('Not enough coins!'); return; }
+    balance -= bet; updateDisplay();
+    const cards = randomCard();
+    reels.forEach((r,i)=> r.textContent=cards[i]);
+    const payout = calculatePayout(cards);
+    balance += payout;
+    showMessage(payout>0?`You won ${payout} coins!`:'No win, try again!');
+    updateDisplay();
+    localStorage.setItem('balance', balance);
+    await updateBackendBalance();
+  }
+
+  // Fake Ad logic (50 coins only at 0 balance)
+  const AD_REWARD = 50;
+  function showAd(){
+    if(balance>0){ showMessage('You can only watch an ad when your balance is 0.'); return; }
+    const modal = document.getElementById('adModal');
+    const progress = document.getElementById('adProgress');
+    modal.style.display='flex'; progress.style.width='0%';
+    let pct=0;
+    const interval = setInterval(()=>{
+      pct+=1; progress.style.width=pct+'%';
+      if(pct>=100){
+        clearInterval(interval);
+        modal.style.display='none';
+        balance += AD_REWARD;
+        showMessage(`Ad finished — you earned ${AD_REWARD} coins.`);
+        updateDisplay();
+        localStorage.setItem('balance', balance);
+        updateBackendBalance();
+      }
+    },120);
+  }
+
+// Allow quitting back to the Vega Inc. main menu
+function returnToMenu() {
+  // Go back to your main index.html (assuming that’s the game hub)
+  window.location.href = "index.html";
+}
+
+// Quit button and keyboard listener
+document.getElementById("quitButton").addEventListener("click", returnToMenu);
+  window.addEventListener("keydown", e => {
+    if (e.key.toLowerCase() === "m") returnToMenu();
+  });
+
+
+  updateDisplay();
+</script>
+</body>
+</html>

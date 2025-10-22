@@ -89,6 +89,8 @@
     text-align:center; font-family:'Comic Sans MS'; font-size:10px; color:#ffffff;
   }
 
+  
+
   /* MULTIPLAYER HOME SCREEN PAGE */
   #multiplayerHomePage {
     position: absolute;
@@ -331,6 +333,14 @@ function startSideScrollerPreview() {
       <div class="tileName">Multiplayer</div>
       <div class="tileDescription">Online Tag</div>
     </div>
+
+    <!-- Slot Game Tile -->
+    <div class="gameTile" id="slotGameTile">
+      <canvas width="200" height="350"></canvas>
+      <div class="tileName">Slot Game</div>
+      <div class="tileDescription">Card Slot Game</div>
+    </div>
+
 
     <!-- Settings Tile (static) -->
     <div class="gameTile" id="settingsTile">
@@ -717,6 +727,18 @@ function startSideScrollerPreview() {
   </div>
 </div>
 
+<!-- Slot Game Container -->
+<div id="slotGameContainer" style="display: none;">
+  <iframe src="Gamblin.html" id="slotGameFrame" style="
+    width: 100%;
+    height: 100vh;
+    border: none;
+    border-radius: 10px;
+    background: #0f172a;
+  "></iframe>
+</div>
+
+
 <!-- JS Scripts -->
 <script src="/main.js"></script>
 <script src="/sideScroller.js"></script>
@@ -752,6 +774,18 @@ document.addEventListener('keydown', (e) => {
 mpNicknameInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') mpStartBtn.click();
 });
+
+
+document.getElementById("gamblinTile").addEventListener("click", () => {
+  fetch("Gamblin.html")
+    .then(res => res.text())
+    .then(html => {
+      document.body.innerHTML = html;
+    });
+});
+
+
+
 
 /* ===== SETTINGS MODAL LOGIC ===== */
 const settingsModal = document.getElementById('settingsModal');
@@ -813,6 +847,9 @@ saveSettingsBtn.addEventListener('click', function() {
   // Add more settings persistence if needed later
   closeSettingsModal();
 });
+
+
+
 </script>
 
 </body>
