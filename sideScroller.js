@@ -3,18 +3,66 @@
 
 let keys = {};
 
+(async () => {
+    await loadHighScore();
+    await loadGlobalLeaderboard();
+    resetGame();
+    gameLoop();
+})();
+
+
 function startSideScrollerGame() {
-    // Ensure only one instance runs at a time: create a fresh scope per call
     const canvas = document.getElementById("gameCanvas");
-    if (!canvas) {
+    const title = document.getElementById("gameTitle");
+    const leaderboardContainer = document.getElementById('leaderboardContainer');
+
+    if (!canvas) {  
         console.error('Game canvas not found.');
         return;
     }
+
     const ctx = canvas.getContext("2d");
 
+    // Maintain aspect ratio (e.g. 16:9)
+    const aspectRatio = 16 / 9;
+
+    function resizeCanvas() {
+        const width = window.innerWidth * 0.9;
+        const height = Math.min(window.innerHeight * 0.8, width / aspectRatio);
+        canvas.width = width;
+        canvas.height = height;
+    }
+
+    // Resize dynamically
+    window.addEventListener("resize", resizeCanvas);
+    resizeCanvas();
+
+    // Style title above canvas
+    if (title) {
+        title.style.display = "block";
+        title.style.textAlign = "center";
+        title.style.color = "#fff";
+        title.style.fontSize = "2rem";
+        title.style.fontFamily = "Arial, sans-serif";
+        title.style.marginBottom = "10px";
+        title.style.animation = "fadeIn 1s ease-out";
+    }
+
+    // Animate leaderboard like player list (fade + slide)
+    if (leaderboardContainer) {
+        leaderboardContainer.style.transition = "transform 0.6s ease, opacity 0.6s ease";
+        leaderboardContainer.style.opacity = "0";
+        leaderboardContainer.style.transform = "translateX(50px)";
+        setTimeout(() => {
+            leaderboardContainer.style.opacity = "1";
+            leaderboardContainer.style.transform = "translateX(0)";
+        }, 400);
+    }
+
+
     // set logical size
-    canvas.width = 800;
-    canvas.height = 400;
+    canvas.width = 1350;
+    canvas.height = 800;
 
     // Load currentUser from localStorage (index.html sets this before calling start)
     const currentUser = JSON.parse(localStorage.getItem('currentUser')) || { username: "Guest", password: "" };
@@ -35,7 +83,6 @@ function startSideScrollerGame() {
     let frameCounter = 0; // used to throttle leaderboard updates
 
     // Leaderboard UI (these elements exist in your index.html)
-    const leaderboardContainer = document.getElementById('leaderboardContainer');
     const leaderboardList = document.getElementById('leaderboardList');
     const playerRankDisplay = document.getElementById('playerRank');
     
@@ -82,24 +129,18 @@ function startSideScrollerGame() {
     // Fetch global leaderboard from server and update local leaderboard array
     async function loadGlobalLeaderboard() {
         try {
-            const res = await fetch(`/get-score?username=${encodeURIComponent(username)}`);
-            if (!res.ok) throw new Error('no leaderboard response');
+            const res = await fetch('/leaderboard');
+            if (!res.ok) throw new Error('server leaderboard fetch failed');
             const data = await res.json();
-            return data.highScore || 0;
-            if (data && Array.isArray(data.leaderboard)) {
-                // transform to internal format { username, score }
-                leaderboard = data.leaderboard.slice(0,100).map(e => ({ username: e.username, score: e.highScore || 0 }));
-                // persist local fallback
-                localStorage.setItem('cupcakeLeaderboard', JSON.stringify(leaderboard));
+            if (data.success && Array.isArray(data.leaderboard)) {
+                leaderboard = data.leaderboard.map(e => ({ 
+                    username: e.username, 
+                    score: e.highScore || 0 
+                }));
                 updateLeaderboardDisplay();
             }
         } catch (err) {
-            console.error('Error loading leaderboard from server:', err);
-            return 0;
-            // server not available -> keep local leaderboard
-            // console.warn('Could not load leaderboard from server:', err.message);
-            updateLeaderboardDisplay();
-        await loadHighScore();
+            console.error('Error fetching leaderboard');
         }
         
     }
@@ -209,6 +250,7 @@ function startSideScrollerGame() {
 
     // Reset player to sensible start (on ground)
     function resetGame() {
+        loadHighScore();
         const floorH = 12;
         player.x = 100;
         player.dx = 0;
@@ -237,6 +279,10 @@ function startSideScrollerGame() {
             player.dy = -JUMP_POWER;
             player.onGround = false;
         }
+
+        // if ((keys[' '] || keys['Space']) && player.onGround) {
+        //    gameOver = true; // space to end game
+        // }
 
         // gravity
         player.dy += GRAVITY;

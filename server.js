@@ -60,10 +60,8 @@ app.post('/update-score', (req, res) => {
     const { username, highScore } = req.body;
 
     const accountsPath = path.join(__dirname, 'accounts.json');
-    const leaderboardPath = path.join(__dirname, 'leaderboard.json');
 
     let accounts= [];
-    let leaderboard = [];
 
 
     try {
@@ -72,40 +70,16 @@ app.post('/update-score', (req, res) => {
         accounts = [];
     }
 
-    try {
-        leaderboard = JSON.parse(fs.readFileSync(leaderboardPath, 'utf-8'));
-    } catch {
-        leaderboard = [];
-    }
-
     let user = accounts.find(u => u.username === username);
     if (!user) {
-      user = { username, highScore: highScore || 0 };
+      user = { username, password: ' ', highScore: highScore || 0 };
       accounts.push(user);
     } else if (!user.highScore || highScore > user.highScore) {
       user.highScore = highScore;
     }
 
     fs.writeFileSync(accountsPath, JSON.stringify(accounts, null, 2));
-
-
-    // Update leaderboard.json
-    let lbEntry = leaderboard.find(e => e.username === username);
-    if (!lbEntry) {
-        leaderboard.push({ username, highScore: highScore || 0 });
-    } else if (highScore > lbEntry.highScore) {
-        lbEntry.highScore = highScore;
-    }
-
-    // Sort leaderboard descending
-    leaderboard.sort((a, b) => b.highScore - a.highScore);
-
-    // Keep only top 100
-    leaderboard = leaderboard.slice(0, 100);
-
-    fs.writeFileSync(leaderboardPath, JSON.stringify(leaderboard, null, 2));
-
-    res.json({ success: true });
+    res.json({ success: true, highScore });
 
 });
 
@@ -152,9 +126,9 @@ function createPlayer(id, name) {
 const GRAVITY = 1000; // px/s^2 (we'll scale with DELTA)
 const MOVE_SPEED = 200; // px/s
 const JUMP_VELOCITY = 450; // px/s
-const FLOOR_H = 12;
-const WORLD_WIDTH = 800;
-const WORLD_HEIGHT = 450;
+const FLOOR_H = 20;
+const WORLD_WIDTH = 1100;
+const WORLD_HEIGHT = 680;
 
 // Socket handlers
 io.on('connection', (socket) => {
@@ -308,11 +282,21 @@ app.post('/update-score', (req, res) => {
 
 // Optional: Endpoint to fetch leaderboard
 app.get('/leaderboard', (req, res) => {
-    const leaderboardPath = path.join(__dirname, 'leaderboard.json');
-    try {
-        const data = JSON.parse(fs.readFileSync(leaderboardPath, 'utf-8'));
-        res.json({ success: true, leaderboard: data });
+    const accountsPath = path.join(__dirname, 'accounts.json');
+
+    try { 
+        const accounts = JSON.parse(fs.readFileSync(accountsPath, 'utf-8'));
+        const leaderboard = accounts
+          .filter(u => typeof u.highScore === 'number')
+          .sort((a, b) => b.highScore - a.highScore)
+          .map((u, i) => ({
+            rank: i + 1,
+            username: u.username,
+            highScore: u.highScore
+          }))
+        res.json({ success: true, leaderboard });
     } catch (err) {
+        console.error('Error reading accounts for leaderboard:', err);
         res.status(500).json({ success: false, error: 'Could not read leaderboard' });
     }
 });

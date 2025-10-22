@@ -79,14 +79,14 @@
   }
 
   .gameTile {
-    width:200px; height:200px; margin:10px; border:2px solid #8888ff; border-radius:8px; overflow:hidden; cursor:pointer;
+    width:200px; height:200px; margin:10px; border:2px solid #8888ff; border-radius:1px; overflow:hidden; cursor:pointer;
     position:relative; background:#1e1e2f;
   }
   .tileName {
     text-align:center; margin-top:4px; font-size:16px; color:#fff;
   }
   .tileDescription {
-    text-align:center; margin-bottom:2px; font-size:12px; color:#aaa;
+    text-align:center; font-family:'Comic Sans MS'; font-size:10px; color:#ffffff;
   }
 
   /* MULTIPLAYER HOME SCREEN PAGE */
@@ -322,13 +322,14 @@ function startSideScrollerPreview() {
     <div class="gameTile" id="sideScrollerTile">
       <canvas width="200" height="350"></canvas>
       <div class="tileName">CupCake Game</div>
+      <div class="tileDescription">Dinosaur Game Remake</div>
     </div>
 
     <!-- Multiplayer Tile -->
     <div class="gameTile" id="multiTile">
       <canvas width="200" height="350"></canvas>
       <div class="tileName">Multiplayer</div>
-      <div class="tileDescription">Under Construction</div>
+      <div class="tileDescription">Online Tag</div>
     </div>
 
     <!-- Settings Tile (static) -->
@@ -677,6 +678,19 @@ function startSideScrollerPreview() {
     font-size: 0.9em;
     color: #aaa;
   }
+
+  @keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+#leaderboardContainer {
+  background: rgba(20, 20, 40, 0.8);
+  border-radius: 12px;
+  padding: 10px 15px;
+  box-shadow: 0 0 12px rgba(0,0,0,0.4);
+}
+
 
 
 </style>

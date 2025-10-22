@@ -7,7 +7,7 @@
   {
     "username": "Andreas",
     "password": "AdminVega",
-    "highScore": 123
+    "highScore": 147
   },
   {
     "username": "Test",
@@ -18,5 +18,10 @@
     "username": "OrangePeels",
     "password": "Tangerine218",
     "highScore": 13
+  },
+  {
+    "username": "anthony.thiessen@lcbi.sk.ca",
+    "password": "1Fourfive",
+    "highScore": 6
   }
 ]
